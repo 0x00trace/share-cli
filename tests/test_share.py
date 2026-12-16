@@ -626,6 +626,12 @@ class Expire(unittest.TestCase):
                                          "deleteObjectsTransition": {"condition": {"type": "Age", "maxAge": 604800}}}])
         self.assertEqual(share.r2_config()["expire_days"], [7])
 
+    def test_the_rule_is_set_with_the_commands_cf_has(self):
+        """cf 1.x reads rules with `lifecycle get` and sets them with `lifecycle replace`; it has no `update`."""
+        calls = self.run_rule([])
+        self.assertEqual([cmd[:6] for cmd, _ in calls], [["cf", "r2", "buckets", "lifecycle", "get", "share"],
+                                                         ["cf", "r2", "buckets", "lifecycle", "replace", "share"]])
+
 
 class Private(unittest.TestCase):
     """--private puts files in a second bucket with no domain, in `p<n>d/`, and prints presigned links."""

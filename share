@@ -1280,7 +1280,7 @@ def expiry_rule(config, folder):
             "id": rule_id, "enabled": True, "conditions": {"prefix": prefix},
             "deleteObjectsTransition": {"condition": {"type": "Age", "maxAge": days * 86400}},
         }]
-        put = subprocess.run(cf + ["update", bucket, "--rules", json.dumps(rules), "-f", "-q"],
+        put = subprocess.run(cf + ["replace", bucket, "--rules", json.dumps(rules), "-f", "-q"],
                              capture_output=True, text=True, env=env)
         if put.returncode:
             die("cf could not add the lifecycle rule: %s\nInstead, %s" % ((put.stderr or put.stdout).strip(), by_hand))
