@@ -1271,8 +1271,11 @@ def expiry_rule(config, folder):
         cf = ["cf", "r2", "buckets", "lifecycle"]
         got = subprocess.run(cf + ["get", bucket, "-q"], capture_output=True, text=True, env=env)
         try:
-            rules = json.loads(got.stdout).get("rules") or []
-        except ValueError:
+            rules = json.loads(got.stdout).get("rules")  # an AttributeError if it is not a dict
+            rules = [] if rules is None else rules
+            if got.returncode or not isinstance(rules, list):
+                raise ValueError
+        except (ValueError, AttributeError):  # replace sets the whole list, so never take a failed read for none
             die("cf could not read the bucket's lifecycle rules: %s\nLog in with `cf auth login`, %s"
                 % ((got.stderr or got.stdout).strip(), by_hand))
         rule_id = "share-expire-" + folder
@@ -1280,7 +1283,7 @@ def expiry_rule(config, folder):
             "id": rule_id, "enabled": True, "conditions": {"prefix": prefix},
             "deleteObjectsTransition": {"condition": {"type": "Age", "maxAge": days * 86400}},
         }]
-        put = subprocess.run(cf + ["update", bucket, "--rules", json.dumps(rules), "-f", "-q"],
+        put = subprocess.run(cf + ["replace", bucket, "--rules", json.dumps(rules), "-f", "-q"],
                              capture_output=True, text=True, env=env)
         if put.returncode:
             die("cf could not add the lifecycle rule: %s\nInstead, %s" % ((put.stderr or put.stdout).strip(), by_hand))
