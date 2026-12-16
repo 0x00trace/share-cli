@@ -626,6 +626,18 @@ class Expire(unittest.TestCase):
                                          "deleteObjectsTransition": {"condition": {"type": "Age", "maxAge": 604800}}}])
         self.assertEqual(share.r2_config()["expire_days"], [7])
 
+    def test_a_failed_read_of_the_rules_replaces_nothing(self):
+        """`replace` sets the whole list, so a `get` that failed must not be read as a bucket with no rules."""
+        write_config(CONFIG)
+        error = json.dumps({"success": False, "errors": [{"code": 10000, "message": "Authentication error"}]})
+        for got in (mock.Mock(returncode=1, stdout=error, stderr=""), mock.Mock(returncode=0, stdout="[]", stderr=""),
+                    mock.Mock(returncode=0, stdout=json.dumps({"rules": {}}), stderr="")):
+            with mock.patch.object(share.shutil, "which", return_value="/usr/bin/cf"), \
+                    mock.patch.object(share.subprocess, "run", return_value=got) as run, \
+                    mock.patch.object(share, "say"), self.assertRaises(SystemExit):
+                share.expiry_rule(dict(CONFIG), "7d")
+            self.assertEqual(run.call_count, 1, got.stdout)
+
     def test_the_rule_is_set_with_the_commands_cf_has(self):
         """cf 1.x reads rules with `lifecycle get` and sets them with `lifecycle replace`; it has no `update`."""
         calls = self.run_rule([])
